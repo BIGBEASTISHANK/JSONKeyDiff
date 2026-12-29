@@ -225,7 +225,7 @@ export default function HomePage() {
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 to-cyan-500 text-white shadow-lg shadow-indigo-500/20">
               <FiCode className="h-5 w-5" />
             </div>
-            <div>
+            <div className="select-none">
               <h1 className="text-lg font-semibold tracking-tight text-white">
                 JSON Compare
               </h1>
@@ -235,31 +235,37 @@ export default function HomePage() {
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <button
+          <div className="flex flex-wrap items-center gap-2 select-none">
+            <motion.button
+              whileHover={{ scale: 1.03 }}
+              whileTap={{ scale: 0.97 }}
               type="button"
               onClick={handleLoadSample}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700/80 bg-slate-900 px-3 py-1.5 text-xs font-medium text-slate-200 transition hover:border-slate-600 hover:bg-slate-800"
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-700/80 bg-slate-900 px-3 py-1.5 text-xs font-medium text-slate-200 transition-colors hover:border-slate-600 hover:bg-slate-800"
             >
               <FiCode className="h-3.5 w-3.5" />
               Sample
-            </button>
-            <button
+            </motion.button>
+            <motion.button
+              whileHover={{ scale: 1.03 }}
+              whileTap={{ scale: 0.97 }}
               type="button"
               onClick={handleSwap}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700/80 bg-slate-900 px-3 py-1.5 text-xs font-medium text-slate-200 transition hover:border-slate-600 hover:bg-slate-800"
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-700/80 bg-slate-900 px-3 py-1.5 text-xs font-medium text-slate-200 transition-colors hover:border-slate-600 hover:bg-slate-800"
             >
               <FiRepeat className="h-3.5 w-3.5" />
               Swap
-            </button>
-            <button
+            </motion.button>
+            <motion.button
+              whileHover={{ scale: 1.03 }}
+              whileTap={{ scale: 0.97 }}
               type="button"
               onClick={handleClear}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700/80 bg-slate-900 px-3 py-1.5 text-xs font-medium text-slate-300 transition hover:border-rose-500/40 hover:bg-rose-500/10 hover:text-rose-300"
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-700/80 bg-slate-900 px-3 py-1.5 text-xs font-medium text-slate-300 transition-colors hover:border-rose-500/40 hover:bg-rose-500/10 hover:text-rose-300"
             >
               <FiTrash2 className="h-3.5 w-3.5" />
               Clear
-            </button>
+            </motion.button>
           </div>
         </div>
       </header>
@@ -276,7 +282,7 @@ export default function HomePage() {
             <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-indigo-500/15 text-indigo-400">
               <FiShuffle className="h-4 w-4" />
             </div>
-            <div>
+            <div className="select-none">
               <h2 className="text-sm font-semibold text-white">
                 Ignore Position (Entries Only)
               </h2>
@@ -332,7 +338,7 @@ export default function HomePage() {
                 }}
                 className="flex flex-col overflow-hidden rounded-2xl border border-slate-800/80 bg-slate-900/50"
               >
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800/80 bg-slate-900/90 px-4 py-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800/80 bg-slate-900/90 px-4 py-2.5 select-none">
                   <div className="flex items-center gap-2">
                     <span
                       className={`h-2.5 w-2.5 rounded-full ${
@@ -360,32 +366,38 @@ export default function HomePage() {
                         e.target.value = "";
                       }}
                     />
-                    <button
+                    <motion.button
+                      whileHover={{ scale: 1.04 }}
+                      whileTap={{ scale: 0.96 }}
                       type="button"
                       onClick={() => fileRef.current?.click()}
-                      className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs text-slate-300 transition hover:bg-slate-800 hover:text-white"
+                      className="inline-flex cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-xs text-slate-300 transition-colors hover:bg-slate-800 hover:text-white"
                       title="Upload JSON file"
                     >
                       <FiUpload className="h-3.5 w-3.5" />
                       Upload
-                    </button>
-                    <button
+                    </motion.button>
+                    <motion.button
+                      whileHover={{ scale: 1.04 }}
+                      whileTap={{ scale: 0.96 }}
                       type="button"
                       onClick={() => handleFormat(side)}
                       disabled={Boolean(error) || !text.trim()}
-                      className="rounded-md px-2 py-1 text-xs text-slate-300 transition hover:bg-slate-800 hover:text-white disabled:opacity-40"
+                      className="cursor-pointer rounded-md px-2 py-1 text-xs text-slate-300 transition-colors hover:bg-slate-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
                     >
                       Format
-                    </button>
-                    <button
+                    </motion.button>
+                    <motion.button
+                      whileHover={{ scale: 1.04 }}
+                      whileTap={{ scale: 0.96 }}
                       type="button"
                       onClick={() => handleCopy(side)}
                       disabled={!text}
-                      className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs text-slate-300 transition hover:bg-slate-800 hover:text-white disabled:opacity-40"
+                      className="inline-flex cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-xs text-slate-300 transition-colors hover:bg-slate-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
                     >
                       <FiCopy className="h-3.5 w-3.5" />
                       {copiedSide === side ? "Copied" : "Copy"}
-                    </button>
+                    </motion.button>
                   </div>
                 </div>
 
@@ -464,7 +476,7 @@ export default function HomePage() {
                   )}
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2 select-none">
                   {durationMs !== null && (
                     <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-medium text-emerald-300">
                       <FiZap className="h-3 w-3" />
@@ -478,16 +490,18 @@ export default function HomePage() {
               </div>
 
               {/* Filter Tabs */}
-              <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-2 select-none">
                 <div className="flex flex-wrap items-center gap-2">
                   {filterTabs.map((tab) => {
                     const isActive = activeFilter === tab.id;
                     return (
-                      <button
+                      <motion.button
+                        whileHover={{ scale: 1.03 }}
+                        whileTap={{ scale: 0.96 }}
                         key={tab.id}
                         type="button"
                         onClick={() => handleFilterChange(tab.id)}
-                        className={`relative rounded-lg px-3.5 py-1.5 text-xs font-medium transition ${
+                        className={`relative cursor-pointer rounded-lg px-3.5 py-1.5 text-xs font-medium transition-colors ${
                           isActive
                             ? "text-white"
                             : "text-slate-400 hover:text-slate-200"
@@ -510,7 +524,7 @@ export default function HomePage() {
                             {tab.count.toLocaleString()}
                           </span>
                         </span>
-                      </button>
+                      </motion.button>
                     );
                   })}
                 </div>
@@ -525,7 +539,7 @@ export default function HomePage() {
 
               {/* Diff Entries List */}
               <div className="overflow-hidden rounded-2xl border border-slate-800/80 bg-slate-900/40">
-                <div className="hidden grid-cols-12 gap-4 border-b border-slate-800 bg-slate-900/80 px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400 md:grid">
+                <div className="hidden select-none grid-cols-12 gap-4 border-b border-slate-800 bg-slate-900/80 px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400 md:grid">
                   <div className="col-span-3">Path</div>
                   <div className="col-span-2">Status</div>
                   <div className="col-span-3">JSON A</div>
@@ -561,7 +575,7 @@ export default function HomePage() {
                             {entry.path}
                           </div>
 
-                          <div className="col-span-2">
+                          <div className="col-span-2 select-none">
                             <span
                               className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium ${meta.badge}`}
                             >
@@ -588,25 +602,29 @@ export default function HomePage() {
                 )}
 
                 {remainingCount > 0 && (
-                  <div className="flex flex-wrap items-center justify-center gap-2 border-t border-slate-800/80 bg-slate-900/60 p-3">
-                    <button
+                  <div className="flex flex-wrap items-center justify-center gap-2 border-t border-slate-800/80 bg-slate-900/60 p-3 select-none">
+                    <motion.button
+                      whileHover={{ scale: 1.03 }}
+                      whileTap={{ scale: 0.96 }}
                       type="button"
                       onClick={() =>
                         setVisibleCount((prev) => prev + PAGE_SIZE)
                       }
-                      className="rounded-lg border border-slate-700 bg-slate-800 px-4 py-1.5 text-xs font-medium text-slate-200 transition hover:bg-slate-700"
+                      className="cursor-pointer rounded-lg border border-slate-700 bg-slate-800 px-4 py-1.5 text-xs font-medium text-slate-200 transition-colors hover:bg-slate-700"
                     >
                       Show {Math.min(PAGE_SIZE, remainingCount)} more (
                       {remainingCount.toLocaleString()} remaining)
-                    </button>
+                    </motion.button>
                     {remainingCount > PAGE_SIZE && (
-                      <button
+                      <motion.button
+                        whileHover={{ scale: 1.03 }}
+                        whileTap={{ scale: 0.96 }}
                         type="button"
                         onClick={() => setVisibleCount(filteredEntries.length)}
-                        className="rounded-lg px-3 py-1.5 text-xs text-slate-400 transition hover:text-slate-200"
+                        className="cursor-pointer rounded-lg px-3 py-1.5 text-xs text-slate-400 transition-colors hover:text-slate-200"
                       >
                         Show all
-                      </button>
+                      </motion.button>
                     )}
                   </div>
                 )}
