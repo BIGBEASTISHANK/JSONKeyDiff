@@ -1,38 +1,24 @@
-# JSON Compare
+<p align="center">
+  <img src="public/logo.png" alt="JSON Compare Logo" width="88" height="88" />
+</p>
 
-A Next.js web application for comparing, diffing, and inspecting JSON payloads.
+<h1 align="center">JSON Compare</h1>
 
-## Tech Stack
+<p align="center">
+  Compare two JSON payloads by entry, not merely by line.
+</p>
 
-- **Framework:** Next.js 16 (App Router)
-- **UI:** React 19, Tailwind CSS v4
-- **Language:** TypeScript
+## Why This Project Exists
 
-## Project Structure
+Standard line-by-line diff tools fall apart when comparing real-world JSON payloads. Two API responses or config files can contain the exact same data while showing dozens of false differences simply because object keys were reordered or array items shifted position.
 
-```text
-├── public/
-│   └── favicon.ico
-├── src/
-│   ├── app/
-│   │   ├── layout.tsx      # Root layout, fonts, and metadata
-│   │   └── page.tsx        # Thin route entry point importing page components
-│   ├── components/
-│   │   └── HomePage.tsx    # Main page component
-│   └── styles/
-│       └── global.css      # Global stylesheet
-└── package.json
-```
+JSON Compare was built to solve that problem cleanly:
 
-### Conventions
-
-- Global styles live in `src/styles/global.css`.
-- Static assets (including `favicon.ico`) live in `public/`.
-- Route files under `src/app/**/page.tsx` only import and render components from `src/components/` with no business logic or inline UI in `page.tsx`.
+- **Entries over positions:** Toggle order-insensitive comparison to match object keys and array entries regardless of where they appear.
+- **Fast on large files:** Parsing and diffing run inside a Web Worker with debounced input and paginated rendering, so large JSON payloads stay responsive.
+- **Zero clutter:** Paste JSON or drop `.json` files directly in the browser with no sign-up, no server uploads, and no noise.
 
 ## Getting Started
-
-Install dependencies and start the development server:
 
 ```bash
 yarn install
@@ -43,8 +29,8 @@ Open [http://localhost:3000](http://localhost:3000) in your browser.
 
 ## Scripts
 
-| Command      | Description                     |
-| ------------ | ------------------------------- |
-| `yarn dev`   | Start the development server    |
-| `yarn build` | Build the production bundle     |
-| `yarn start` | Run the production server       |
+| Command      | Description                 |
+| ------------ | --------------------------- |
+| `yarn dev`   | Start the development server |
+| `yarn build` | Build the production bundle |
+| `yarn start` | Run the production server   |
