@@ -13,8 +13,8 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "JSON Compare",
-  description: "Compare, diff, and inspect JSON payloads.",
+  title: "JSONKeyDiff",
+  description: "Compare two JSON payloads by entry, not merely by line.",
   icons: {
     icon: "/favicon.ico",
   },

@@ -18,7 +18,7 @@ export default function Header({ onLoadSample, onSwap, onClear }: HeaderProps) {
             arch
           </span>
           <span className="text-sm font-semibold tracking-[0.06em] uppercase text-white">
-            JSON Compare
+            JSONKeyDiff
           </span>
         </div>
 
