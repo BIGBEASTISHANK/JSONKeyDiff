@@ -28,7 +28,7 @@ A Next.js web application for comparing, diffing, and inspecting JSON payloads.
 
 - Global styles live in `src/styles/global.css`.
 - Static assets (including `favicon.ico`) live in `public/`.
-- Route files under `src/app/**/page.tsx` only import and render components from `src/components/`—no business logic or inline UI lives in `page.tsx`.
+- Route files under `src/app/**/page.tsx` only import and render components from `src/components/` with no business logic or inline UI in `page.tsx`.
 
 ## Getting Started
 

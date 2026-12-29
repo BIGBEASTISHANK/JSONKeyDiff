@@ -101,13 +101,13 @@ export function countEntries(value: unknown): number {
 }
 
 export function formatValue(value: unknown): string {
-  if (value === undefined) return "—";
+  if (value === undefined) return "-";
   if (typeof value === "string") return JSON.stringify(value);
   return JSON.stringify(value, null, 2);
 }
 
 function formatCompact(value: unknown): string {
-  if (value === undefined) return "—";
+  if (value === undefined) return "-";
   return JSON.stringify(value);
 }
 
