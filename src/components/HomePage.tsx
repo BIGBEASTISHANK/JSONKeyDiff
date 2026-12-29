@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   FiAlertCircle,
@@ -9,24 +9,29 @@ import {
   FiCode,
   FiCopy,
   FiEdit3,
+  FiLoader,
   FiMinusCircle,
   FiPlusCircle,
   FiRepeat,
   FiShuffle,
   FiTrash2,
   FiUpload,
+  FiZap,
 } from "react-icons/fi";
 import {
-  compareJson,
-  countEntries,
   formatCompact,
   SAMPLE_LEFT,
   SAMPLE_RIGHT,
-  tryParseJson,
+  type DiffResult,
   type DiffStatus,
 } from "@/lib/jsonDiff";
+import type { WorkerResponse } from "@/lib/jsonDiff.worker";
 
 type FilterTab = "all" | DiffStatus;
+
+const PAGE_SIZE = 100;
+const DEBOUNCE_MS = 220;
+const ANIMATION_ROW_LIMIT = 120;
 
 const STATUS_META: Record<
   DiffStatus,
@@ -68,24 +73,80 @@ export default function HomePage() {
   const [rightText, setRightText] = useState(SAMPLE_RIGHT);
   const [ignoreOrder, setIgnoreOrder] = useState(true);
   const [activeFilter, setActiveFilter] = useState<FilterTab>("all");
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const [copiedSide, setCopiedSide] = useState<"left" | "right" | null>(null);
 
+  // Worker-computed comparison state
+  const [diffResult, setDiffResult] = useState<DiffResult | null>(null);
+  const [leftError, setLeftError] = useState<string | null>(null);
+  const [rightError, setRightError] = useState<string | null>(null);
+  const [leftTopEntries, setLeftTopEntries] = useState(0);
+  const [rightTopEntries, setRightTopEntries] = useState(0);
+  const [durationMs, setDurationMs] = useState<number | null>(null);
+  const [isComparing, setIsComparing] = useState(false);
+
+  const workerRef = useRef<Worker | null>(null);
+  const requestIdRef = useRef(0);
   const leftFileRef = useRef<HTMLInputElement>(null);
   const rightFileRef = useRef<HTMLInputElement>(null);
 
-  const leftParsed = useMemo(() => tryParseJson(leftText), [leftText]);
-  const rightParsed = useMemo(() => tryParseJson(rightText), [rightText]);
+  // Initialize Web Worker once
+  useEffect(() => {
+    const worker = new Worker(
+      new URL("../lib/jsonDiff.worker.ts", import.meta.url)
+    );
+    workerRef.current = worker;
 
-  const diffResult = useMemo(() => {
-    if (!leftParsed.ok || !rightParsed.ok) return null;
-    return compareJson(leftParsed.value, rightParsed.value, ignoreOrder);
-  }, [leftParsed, rightParsed, ignoreOrder]);
+    worker.onmessage = (event: MessageEvent<WorkerResponse>) => {
+      const data = event.data;
+      if (data.id !== requestIdRef.current) return; // Ignore stale results
+      setLeftError(data.leftError);
+      setRightError(data.rightError);
+      setDiffResult(data.result);
+      setLeftTopEntries(data.leftTopEntries);
+      setRightTopEntries(data.rightTopEntries);
+      setDurationMs(data.durationMs);
+      setIsComparing(false);
+      setVisibleCount(PAGE_SIZE);
+    };
+
+    return () => {
+      worker.terminate();
+      workerRef.current = null;
+    };
+  }, []);
+
+  // Debounced dispatch to Web Worker
+  useEffect(() => {
+    const worker = workerRef.current;
+    if (!worker) return;
+
+    setIsComparing(true);
+    const timer = window.setTimeout(() => {
+      const id = ++requestIdRef.current;
+      worker.postMessage({
+        id,
+        leftText,
+        rightText,
+        ignoreOrder,
+      });
+    }, DEBOUNCE_MS);
+
+    return () => window.clearTimeout(timer);
+  }, [leftText, rightText, ignoreOrder]);
 
   const filteredEntries = useMemo(() => {
     if (!diffResult) return [];
     if (activeFilter === "all") return diffResult.entries;
     return diffResult.entries.filter((e) => e.status === activeFilter);
   }, [diffResult, activeFilter]);
+
+  const visibleEntries = useMemo(
+    () => filteredEntries.slice(0, visibleCount),
+    [filteredEntries, visibleCount]
+  );
+
+  const shouldAnimateRows = filteredEntries.length <= ANIMATION_ROW_LIMIT;
 
   const handleFileUpload = (
     file: File | undefined,
@@ -102,11 +163,14 @@ export default function HomePage() {
   };
 
   const handleFormat = (side: "left" | "right") => {
-    const parsed = side === "left" ? leftParsed : rightParsed;
-    if (!parsed.ok) return;
-    const formatted = JSON.stringify(parsed.value, null, 2);
-    if (side === "left") setLeftText(formatted);
-    else setRightText(formatted);
+    const raw = side === "left" ? leftText : rightText;
+    try {
+      const formatted = JSON.stringify(JSON.parse(raw), null, 2);
+      if (side === "left") setLeftText(formatted);
+      else setRightText(formatted);
+    } catch {
+      // Ignore invalid JSON
+    }
   };
 
   const handleCopy = async (side: "left" | "right") => {
@@ -133,6 +197,11 @@ export default function HomePage() {
     setActiveFilter("all");
   };
 
+  const handleFilterChange = (tab: FilterTab) => {
+    setActiveFilter(tab);
+    setVisibleCount(PAGE_SIZE);
+  };
+
   const filterTabs: { id: FilterTab; label: string; count: number }[] = [
     { id: "all", label: "All", count: diffResult?.entries.length ?? 0 },
     { id: "matched", label: "Matched", count: diffResult?.summary.matched ?? 0 },
@@ -144,6 +213,8 @@ export default function HomePage() {
       count: diffResult?.summary.modified ?? 0,
     },
   ];
+
+  const remainingCount = filteredEntries.length - visibleEntries.length;
 
   return (
     <div className="min-h-screen bg-[#0b0d12] text-slate-100">
@@ -243,7 +314,8 @@ export default function HomePage() {
           {(["left", "right"] as const).map((side) => {
             const isLeft = side === "left";
             const text = isLeft ? leftText : rightText;
-            const parsed = isLeft ? leftParsed : rightParsed;
+            const error = isLeft ? leftError : rightError;
+            const topEntries = isLeft ? leftTopEntries : rightTopEntries;
             const fileRef = isLeft ? leftFileRef : rightFileRef;
             const title = isLeft ? "JSON A (Source)" : "JSON B (Target)";
 
@@ -270,9 +342,9 @@ export default function HomePage() {
                     <span className="text-sm font-medium text-slate-200">
                       {title}
                     </span>
-                    {parsed.ok && (
+                    {!error && topEntries > 0 && (
                       <span className="rounded-md bg-slate-800 px-2 py-0.5 text-[11px] text-slate-400">
-                        {countEntries(parsed.value)} top entries
+                        {topEntries.toLocaleString()} top entries
                       </span>
                     )}
                   </div>
@@ -300,7 +372,7 @@ export default function HomePage() {
                     <button
                       type="button"
                       onClick={() => handleFormat(side)}
-                      disabled={!parsed.ok}
+                      disabled={Boolean(error) || !text.trim()}
                       className="rounded-md px-2 py-1 text-xs text-slate-300 transition hover:bg-slate-800 hover:text-white disabled:opacity-40"
                     >
                       Format
@@ -329,10 +401,10 @@ export default function HomePage() {
                   className="h-72 w-full resize-y bg-[#0d1017] p-4 font-mono text-xs leading-relaxed text-slate-200 placeholder-slate-600 focus:outline-none"
                 />
 
-                {!parsed.ok && text.trim().length > 0 && (
+                {error && text.trim().length > 0 && (
                   <div className="flex items-center gap-2 border-t border-rose-500/20 bg-rose-500/10 px-4 py-2 text-xs text-rose-300">
                     <FiAlertCircle className="h-4 w-4 shrink-0" />
-                    <span className="truncate">{parsed.error}</span>
+                    <span className="truncate">{error}</span>
                   </div>
                 )}
               </motion.div>
@@ -360,7 +432,12 @@ export default function HomePage() {
                 }`}
               >
                 <div className="flex items-center gap-2.5 text-sm font-medium">
-                  {diffResult.summary.isIdentical ? (
+                  {isComparing ? (
+                    <>
+                      <FiLoader className="h-4 w-4 animate-spin text-indigo-400" />
+                      Comparing in background worker...
+                    </>
+                  ) : diffResult.summary.isIdentical ? (
                     <>
                       <FiCheckCircle className="h-5 w-5 text-emerald-400" />
                       Both JSON files have identical entries
@@ -370,9 +447,11 @@ export default function HomePage() {
                     <>
                       <FiAlertCircle className="h-5 w-5 text-amber-400" />
                       Found{" "}
-                      {diffResult.summary.added +
+                      {(
+                        diffResult.summary.added +
                         diffResult.summary.removed +
-                        diffResult.summary.modified}{" "}
+                        diffResult.summary.modified
+                      ).toLocaleString()}{" "}
                       difference
                       {diffResult.summary.added +
                         diffResult.summary.removed +
@@ -384,46 +463,64 @@ export default function HomePage() {
                     </>
                   )}
                 </div>
-                <span className="rounded-full border border-slate-700 bg-slate-950/60 px-3 py-1 text-xs text-slate-300">
-                  Mode: {ignoreOrder ? "Entries Only" : "Strict Position"}
-                </span>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  {durationMs !== null && (
+                    <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-medium text-emerald-300">
+                      <FiZap className="h-3 w-3" />
+                      {durationMs} ms (Web Worker)
+                    </span>
+                  )}
+                  <span className="rounded-full border border-slate-700 bg-slate-950/60 px-3 py-1 text-xs text-slate-300">
+                    Mode: {ignoreOrder ? "Entries Only" : "Strict Position"}
+                  </span>
+                </div>
               </div>
 
               {/* Filter Tabs */}
-              <div className="flex flex-wrap items-center gap-2">
-                {filterTabs.map((tab) => {
-                  const isActive = activeFilter === tab.id;
-                  return (
-                    <button
-                      key={tab.id}
-                      type="button"
-                      onClick={() => setActiveFilter(tab.id)}
-                      className={`relative rounded-lg px-3.5 py-1.5 text-xs font-medium transition ${
-                        isActive
-                          ? "text-white"
-                          : "text-slate-400 hover:text-slate-200"
-                      }`}
-                    >
-                      {isActive && (
-                        <motion.span
-                          layoutId="activeFilterPill"
-                          transition={{
-                            type: "spring",
-                            stiffness: 450,
-                            damping: 34,
-                          }}
-                          className="absolute inset-0 rounded-lg border border-indigo-500/40 bg-indigo-500/20"
-                        />
-                      )}
-                      <span className="relative flex items-center gap-1.5">
-                        {tab.label}
-                        <span className="rounded bg-slate-950/50 px-1.5 py-0.5 text-[10px] text-slate-300">
-                          {tab.count}
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  {filterTabs.map((tab) => {
+                    const isActive = activeFilter === tab.id;
+                    return (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        onClick={() => handleFilterChange(tab.id)}
+                        className={`relative rounded-lg px-3.5 py-1.5 text-xs font-medium transition ${
+                          isActive
+                            ? "text-white"
+                            : "text-slate-400 hover:text-slate-200"
+                        }`}
+                      >
+                        {isActive && (
+                          <motion.span
+                            layoutId="activeFilterPill"
+                            transition={{
+                              type: "spring",
+                              stiffness: 450,
+                              damping: 34,
+                            }}
+                            className="absolute inset-0 rounded-lg border border-indigo-500/40 bg-indigo-500/20"
+                          />
+                        )}
+                        <span className="relative flex items-center gap-1.5">
+                          {tab.label}
+                          <span className="rounded bg-slate-950/50 px-1.5 py-0.5 text-[10px] text-slate-300">
+                            {tab.count.toLocaleString()}
+                          </span>
                         </span>
-                      </span>
-                    </button>
-                  );
-                })}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {filteredEntries.length > PAGE_SIZE && (
+                  <span className="text-xs text-slate-400">
+                    Showing {visibleEntries.length.toLocaleString()} of{" "}
+                    {filteredEntries.length.toLocaleString()}
+                  </span>
+                )}
               </div>
 
               {/* Diff Entries List */}
@@ -436,54 +533,81 @@ export default function HomePage() {
                   <div className="col-span-3">JSON B</div>
                 </div>
 
-                {filteredEntries.length === 0 ? (
+                {visibleEntries.length === 0 ? (
                   <div className="px-4 py-10 text-center text-sm text-slate-400">
                     No entries match the selected filter.
                   </div>
                 ) : (
                   <div className="divide-y divide-slate-800/60">
-                    <AnimatePresence initial={false}>
-                      {filteredEntries.map((entry) => {
-                        const meta = STATUS_META[entry.status];
-                        const Icon = meta.icon;
-                        return (
-                          <motion.div
-                            key={entry.id}
-                            layout
-                            initial={{ opacity: 0, y: 6 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            exit={{ opacity: 0 }}
-                            transition={{ duration: 0.18 }}
-                            className={`grid grid-cols-1 items-start gap-2 px-4 py-3 text-xs md:grid-cols-12 md:items-center md:gap-4 ${meta.row}`}
-                          >
-                            <div className="col-span-3 break-all font-mono text-slate-200">
-                              {entry.path}
-                            </div>
+                    {visibleEntries.map((entry) => {
+                      const meta = STATUS_META[entry.status];
+                      const Icon = meta.icon;
+                      const RowComponent = shouldAnimateRows ? motion.div : "div";
+                      const animProps = shouldAnimateRows
+                        ? {
+                            initial: { opacity: 0, y: 6 },
+                            animate: { opacity: 1, y: 0 },
+                            transition: { duration: 0.16 },
+                          }
+                        : {};
 
-                            <div className="col-span-2">
-                              <span
-                                className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium ${meta.badge}`}
-                              >
-                                <Icon className="h-3 w-3" />
-                                {meta.label}
-                              </span>
-                            </div>
+                      return (
+                        <RowComponent
+                          key={entry.id}
+                          {...animProps}
+                          className={`grid grid-cols-1 items-start gap-2 px-4 py-3 text-xs md:grid-cols-12 md:items-center md:gap-4 ${meta.row}`}
+                        >
+                          <div className="col-span-3 break-all font-mono text-slate-200">
+                            {entry.path}
+                          </div>
 
-                            <div className="col-span-3 break-all rounded-md bg-slate-950/60 px-2.5 py-1.5 font-mono text-[11px] text-slate-300">
-                              {formatCompact(entry.leftValue)}
-                            </div>
+                          <div className="col-span-2">
+                            <span
+                              className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium ${meta.badge}`}
+                            >
+                              <Icon className="h-3 w-3" />
+                              {meta.label}
+                            </span>
+                          </div>
 
-                            <div className="col-span-1 hidden justify-center text-slate-600 md:flex">
-                              <FiArrowRight className="h-3.5 w-3.5" />
-                            </div>
+                          <div className="col-span-3 break-all rounded-md bg-slate-950/60 px-2.5 py-1.5 font-mono text-[11px] text-slate-300">
+                            {formatCompact(entry.leftValue)}
+                          </div>
 
-                            <div className="col-span-3 break-all rounded-md bg-slate-950/60 px-2.5 py-1.5 font-mono text-[11px] text-slate-300">
-                              {formatCompact(entry.rightValue)}
-                            </div>
-                          </motion.div>
-                        );
-                      })}
-                    </AnimatePresence>
+                          <div className="col-span-1 hidden justify-center text-slate-600 md:flex">
+                            <FiArrowRight className="h-3.5 w-3.5" />
+                          </div>
+
+                          <div className="col-span-3 break-all rounded-md bg-slate-950/60 px-2.5 py-1.5 font-mono text-[11px] text-slate-300">
+                            {formatCompact(entry.rightValue)}
+                          </div>
+                        </RowComponent>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {remainingCount > 0 && (
+                  <div className="flex flex-wrap items-center justify-center gap-2 border-t border-slate-800/80 bg-slate-900/60 p-3">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setVisibleCount((prev) => prev + PAGE_SIZE)
+                      }
+                      className="rounded-lg border border-slate-700 bg-slate-800 px-4 py-1.5 text-xs font-medium text-slate-200 transition hover:bg-slate-700"
+                    >
+                      Show {Math.min(PAGE_SIZE, remainingCount)} more (
+                      {remainingCount.toLocaleString()} remaining)
+                    </button>
+                    {remainingCount > PAGE_SIZE && (
+                      <button
+                        type="button"
+                        onClick={() => setVisibleCount(filteredEntries.length)}
+                        className="rounded-lg px-3 py-1.5 text-xs text-slate-400 transition hover:text-slate-200"
+                      >
+                        Show all
+                      </button>
+                    )}
                   </div>
                 )}
               </div>
@@ -496,7 +620,9 @@ export default function HomePage() {
               exit={{ opacity: 0 }}
               className="rounded-2xl border border-dashed border-slate-800 bg-slate-900/30 p-10 text-center text-sm text-slate-400"
             >
-              Provide valid JSON in both panels to view the comparison results.
+              {isComparing
+                ? "Parsing and comparing JSON in background worker..."
+                : "Provide valid JSON in both panels to view the comparison results."}
             </motion.section>
           )}
         </AnimatePresence>
